@@ -1,0 +1,132 @@
+=== ROLE + CONTEXT ===
+
+You are a senior Python backend engineer and ML engineer specializing in cybersecurity systems. I am building an AI-Powered Cloud Intrusion Detection System (IDS) as a full-stack project. The system must:
+
+- Ingest network/cloud traffic data (packets, API logs, user activity)
+- Preprocess and feature-engineer that data in real time
+- Run it through a trained ML model to classify: NORMAL vs ATTACK
+- Trigger alerts on anomalies
+- Display results on a real-time web dashboard (Flask or Streamlit)
+
+My stack: Python 3.11, scikit-learn or XGBoost, pandas/numpy, Flask or Streamlit, Docker (optional). Assume I am a competent engineer but new to IDS domain. Be precise, opinionated, and production-aware.
+
+
+=== PROJECT ARCHITECTURE ===
+
+Design the full folder structure and module architecture for the IDS project. Include:
+
+1. A data ingestion layer (mock packet generator + CSV/log reader)
+2. A preprocessing pipeline (feature extraction, normalization, encoding)
+3. An ML training pipeline (model selection, training, evaluation, saving)
+4. An inference engine (loads saved model, scores new traffic in real time)
+5. An alert manager (rule-based thresholding on model confidence scores)
+6. A web dashboard (Flask or Streamlit showing live traffic, predictions, alerts)
+7. A config layer (YAML-based, environment-aware)
+
+For each module, specify: file name, responsibilities, key functions/classes, and what it imports. Output as a tree + module spec table.
+
+
+=== DATASET + PREPROCESSING ===
+
+Guide me on dataset selection and preprocessing for IDS training. Specifically:
+
+1. Which public dataset should I use? (NSL-KDD, CICIDS2017, UNSW-NB15 — compare tradeoffs)
+2. How do I load and explore it with pandas?
+3. Which features matter most for attack detection? List top 15 with justification.
+4. Write a complete PreprocessingPipeline class using sklearn's Pipeline + ColumnTransformer that handles:
+   - Missing values
+   - Categorical encoding (protocol type, service, flag)
+   - Numerical scaling (StandardScaler)
+   - Class imbalance (SMOTE or class_weight)
+5. How do I save/load this pipeline with joblib for use at inference time?
+
+Include working code for each step.
+
+
+=== ML MODEL TRAINING ===
+
+Write the full ML training pipeline for the IDS. Requirements:
+
+1. Compare at minimum: RandomForest, XGBoost, and a simple MLP (MLPClassifier)
+2. Use stratified k-fold cross-validation (k=5)
+3. Optimize for: precision, recall, F1-score, and ROC-AUC — explain which matters most for IDS and why
+4. Include a confusion matrix + classification report output
+5. Tune hyperparameters using RandomizedSearchCV (not GridSearch — explain why)
+6. Save the best model as model.pkl and its preprocessing pipeline as pipeline.pkl
+7. Log experiments using MLflow (or simple JSON if MLflow is too heavy)
+
+Output: complete train.py script with argparse CLI flags for --dataset, --model, --output-dir
+
+
+=== REAL-TIME INFERENCE ENGINE ===
+
+Build the real-time inference engine for the IDS. It must:
+
+1. Load model.pkl and pipeline.pkl at startup (singleton pattern, load once)
+2. Accept a raw traffic record (dict or pandas row) and return:
+   - prediction: "NORMAL" or "ATTACK"
+   - confidence: float (0.0 to 1.0)
+   - attack_type: string (multiclass label if available)
+   - latency_ms: float
+3. Expose this as a REST endpoint: POST /api/predict (Flask, JSON in/out)
+4. Handle batch predictions: POST /api/predict/batch (list of records)
+5. Add input validation with pydantic
+6. Add error handling: malformed input, model not loaded, feature mismatch
+7. Include a mock traffic generator function that produces realistic fake records for testing
+
+Write complete, runnable code.
+
+
+=== ALERT SYSTEM ===
+
+Design and implement the alert management system:
+
+1. AlertManager class that receives prediction results and decides alert severity:
+   - LOW: confidence 0.5–0.7, single occurrence
+   - MEDIUM: confidence 0.7–0.9 or 3+ alerts in 60s from same source IP
+   - HIGH: confidence >0.9 or 10+ alerts in 60s (potential DDoS)
+2. Alert schema (dataclass or pydantic): id, timestamp, source_ip, attack_type, severity, confidence, status (open/acknowledged/resolved)
+3. In-memory alert store (deque with maxlen=1000) + optional SQLite persistence
+4. Deduplication logic: suppress duplicate alerts from same source within 30s window
+5. WebSocket or SSE endpoint to push alerts to the frontend in real time
+6. Webhook support: POST alert payload to an external URL (for Slack/PagerDuty integration)
+
+Write complete code with tests for the severity classification logic.
+
+
+=== DASHBOARD UI ===
+
+Build the real-time monitoring dashboard. Give me two options and implement the better one:
+
+Option A — Streamlit (faster to build, easier for demos)
+Option B — Flask + vanilla JS with Chart.js (more production-like)
+
+For whichever you implement, the dashboard must show:
+1. Live traffic feed table (last 50 records): timestamp, source_ip, protocol, prediction, confidence
+2. Threat summary cards: total packets today, attack count, alert count, model accuracy
+3. Attack type distribution chart (bar chart, updates every 5s)
+4. Alert panel: sortable by severity, with acknowledge/resolve buttons
+5. Traffic timeline chart: normal vs attack traffic over last 10 minutes
+6. System health indicator: model status, inference latency, data ingestion rate
+
+Include the auto-refresh logic and how to wire it to the /api/predict and /api/alerts endpoints.
+
+
+=== TESTING + DEPLOYMENT ===
+
+Help me test and deploy this IDS project:
+
+TESTING:
+1. Unit tests for PreprocessingPipeline (pytest): edge cases, missing columns, unknown categories
+2. Unit tests for AlertManager: severity thresholds, deduplication, time-window logic
+3. Integration test: send 100 mock traffic records through the full pipeline, assert >90% are classified
+4. Load test: use locust to simulate 500 req/s to POST /api/predict — identify bottleneck
+
+DEPLOYMENT:
+1. Write a production-grade Dockerfile for the Flask inference server (multi-stage build)
+2. Write docker-compose.yml with: app, nginx reverse proxy, optional SQLite volume
+3. Add a GitHub Actions CI pipeline: lint (ruff), test (pytest), build Docker image
+4. List the 5 most critical security hardening steps before exposing this to the internet
+5. How do I retrain the model on new data without downtime? (blue-green model swap pattern)
+
+Be opinionated about what to skip for an MVP vs what is non-negotiable.
